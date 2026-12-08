@@ -5,6 +5,8 @@ import { useEffect } from 'react';
 import 'react-native-reanimated';
 
 import { useColorScheme } from '@/components/useColorScheme';
+import { AppProvider } from '@/src/state/AppContext';
+import { palette } from '@/src/theme';
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -47,10 +49,30 @@ function RootLayoutNav() {
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
-      </Stack>
+      <AppProvider>
+        <Stack>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="reports"
+            options={{
+              title: 'REPORTS + HISTORY',
+              headerStyle: { backgroundColor: palette.paper },
+              headerTintColor: palette.ink,
+              headerTitleStyle: { fontWeight: '800', fontSize: 14 },
+            }}
+          />
+          <Stack.Screen
+            name="settings"
+            options={{
+              title: 'SETTINGS',
+              headerStyle: { backgroundColor: palette.paper },
+              headerTintColor: palette.ink,
+              headerTitleStyle: { fontWeight: '800', fontSize: 14 },
+            }}
+          />
+          <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+        </Stack>
+      </AppProvider>
     </ThemeProvider>
   );
 }

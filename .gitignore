@@ -39,3 +39,9 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# FastAPI backend environment & cache
+backend/.venv/
+backend/.pytest_cache/
+**/__pycache__/
+*.pyc

@@ -1,0 +1,35 @@
+/**
+ * AI detection boundary — Stage 1 foundation.
+ *
+ * Only the interface + a mock implementation exist. The real model, its
+ * input format, confidence calibration, and serving endpoint belong to the
+ * AI team; nothing about them is assumed here.
+ */
+import { mockDetections } from '../mocks';
+import type { PotholeDetection } from '../types';
+
+export type DetectionListener = (d: PotholeDetection) => void;
+
+export interface DetectionService {
+  readonly kind: 'mock' | 'real';
+  listDetections(missionId?: string): Promise<PotholeDetection[]>;
+  /** Returns an unsubscribe function. */
+  subscribe(listener: DetectionListener): () => void;
+}
+
+export class MockDetectionService implements DetectionService {
+  readonly kind = 'mock' as const;
+
+  async listDetections(missionId?: string): Promise<PotholeDetection[]> {
+    if (!missionId) return [...mockDetections];
+    return mockDetections.filter((d) => d.missionId === missionId);
+  }
+
+  subscribe(_listener: DetectionListener): () => void {
+    // Mock emits no live stream in the Stage-1 foundation; the static list
+    // above drives the UI shells. Live simulation arrives in a later stage.
+    return () => undefined;
+  }
+}
+
+export const detectionService: DetectionService = new MockDetectionService();

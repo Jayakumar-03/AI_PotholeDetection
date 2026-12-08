@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "MDP_AI_Pothole_Detection",
-    "slug": "MDP_AI_Pothole_Detection",
+    "name": "HELIOS",
+    "slug": "mdp-ai-pothole-detection",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -11,6 +11,7 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.helios.mdp",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -33,10 +34,23 @@
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "HELIOS accesses your photos to scan road images for potholes.",
+          "cameraPermission": "HELIOS accesses your camera to capture road images for pothole detection."
+        }
       ]
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "bc8d3b94-0838-44fa-b897-9792e48ffeb5"
+      }
     }
   }
 }

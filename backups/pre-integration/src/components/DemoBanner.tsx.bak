@@ -1,0 +1,29 @@
+import { StyleSheet, Text, View } from 'react-native';
+import { palette, spacing, type } from '../theme';
+
+/** Persistent, unmissable demo indicator. Rendered at the top of every screen. */
+export function DemoBanner() {
+  return (
+    <View style={styles.wrap} accessibilityRole="alert">
+      <View style={styles.bar} />
+      <View style={styles.body}>
+        <Text style={styles.line1}>DEMO MODE · SIMULATED DATA</Text>
+        <Text style={styles.line2}>NO REAL FLIGHT COMMANDS</Text>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: {
+    flexDirection: 'row',
+    backgroundColor: palette.ink,
+    borderRadius: 2,
+    marginTop: spacing.m,
+    overflow: 'hidden',
+  },
+  bar: { width: 6, backgroundColor: palette.pink },
+  body: { paddingVertical: spacing.s, paddingHorizontal: spacing.m },
+  line1: { ...type.micro, color: palette.wellInk },
+  line2: { ...type.micro, color: palette.pink, marginTop: 2 },
+});

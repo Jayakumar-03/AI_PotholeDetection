@@ -1,0 +1,222 @@
+/**
+ * 4. Inspection Map — Stage 3 simulated visualization.
+ *
+ * Hand-drawn grid + markers derived ONLY from mock coordinates. Not a GPS
+ * map, not a mapping library, and explicitly labelled simulated — the
+ * coordinates are a fake test grid, not real locations.
+ */
+import { useState } from 'react';
+import { Link } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View, type DimensionValue } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { DataPanel } from '@/src/components/DataPanel';
+import { DemoBanner } from '@/src/components/DemoBanner';
+import { HeliosHeader } from '@/src/components/HeliosHeader';
+import { SectionHeading } from '@/src/components/SectionHeading';
+import { StatusDot } from '@/src/components/StatusDot';
+import { TelemetryRow } from '@/src/components/TelemetryRow';
+import { TEST_GRID_NOTE, mockDetections, mockTelemetrySnapshot } from '@/src/mocks';
+import { palette, shared, spacing, type } from '@/src/theme';
+import type { DetectionSeverity } from '@/src/types';
+
+const PAD = 0.14;
+const GRIDLINES = [0.25, 0.5, 0.75];
+
+const sevColor: Record<DetectionSeverity, string> = {
+  CRITICAL: palette.bad,
+  HIGH: palette.ember,
+  MEDIUM: palette.sun,
+  LOW: palette.muted,
+};
+
+const t = mockTelemetrySnapshot;
+
+const allLats = mockDetections.map((d) => d.latitude).concat(t.latitude);
+const allLons = mockDetections.map((d) => d.longitude).concat(t.longitude);
+const minLat = Math.min(...allLats);
+const maxLat = Math.max(...allLats);
+const minLon = Math.min(...allLons);
+const maxLon = Math.max(...allLons);
+const spanLat = maxLat - minLat || 1;
+const spanLon = maxLon - minLon || 1;
+
+function toPct(lon: number, lat: number): { left: DimensionValue; top: DimensionValue } {
+  const x = PAD + (1 - 2 * PAD) * ((lon - minLon) / spanLon);
+  const y = PAD + (1 - 2 * PAD) * (1 - (lat - minLat) / spanLat);
+  return { left: `${(x * 100).toFixed(1)}%` as DimensionValue, top: `${(y * 100).toFixed(1)}%` as DimensionValue };
+}
+
+const dronePos = toPct(t.longitude, t.latitude);
+
+function clock(iso: string): string {
+  return `${iso.slice(11, 19)} UTC`;
+}
+
+export default function MapScreen() {
+  const [sel, setSel] = useState<string | null>(null);
+
+  return (
+    <SafeAreaView style={shared.screen}>
+      <ScrollView contentContainerStyle={shared.screenPad}>
+        <HeliosHeader title="INSPECTION MAP" index="HL-04" meta="SURVEY GRID // SIMULATED" />
+        <DemoBanner />
+
+        <SectionHeading index="01" title="SURVEY GRID" meta="TEST GRID" />
+        <View style={styles.grid} accessibilityLabel="Simulated survey grid, not a real map">
+          {GRIDLINES.map((g) => (
+            <View key={`v${g}`} style={[styles.gridV, { left: `${g * 100}%` as DimensionValue }]} />
+          ))}
+          {GRIDLINES.map((g) => (
+            <View key={`h${g}`} style={[styles.gridH, { top: `${g * 100}%` as DimensionValue }]} />
+          ))}
+          <View style={styles.simChip}>
+            <Text style={styles.simChipText}>SIMULATED</Text>
+          </View>
+          {/* drone marker */}
+          <View style={[styles.drone, dronePos]}>
+            <Text style={styles.droneText}>D</Text>
+          </View>
+          {/* detection markers */}
+          {mockDetections.map((d) => {
+            const pos = toPct(d.longitude, d.latitude);
+            const selected = sel === d.id;
+            return (
+              <Pressable
+                key={d.id}
+                onPress={() => setSel(selected ? null : d.id)}
+                hitSlop={10}
+                style={[styles.marker, pos]}
+                accessibilityRole="button"
+                accessibilityLabel={`Detection ${d.id}, ${d.severity}, select to highlight`}>
+                <View
+                  style={[
+                    styles.dot,
+                    { backgroundColor: sevColor[d.severity] },
+                    selected && styles.dotSelected,
+                  ]}
+                />
+              </Pressable>
+            );
+          })}
+          <View style={styles.gridFoot}>
+            <Text style={styles.gridFootText}>HL-DEMO-01 (SIM) · GRID REF A-0</Text>
+          </View>
+        </View>
+
+        <View style={styles.legend}>
+          <View style={styles.legendItem}>
+            <View style={styles.legendDrone}>
+              <Text style={styles.legendDroneText}>D</Text>
+            </View>
+            <Text style={styles.legendLabel}>DRONE (SIM)</Text>
+          </View>
+          {(Object.keys(sevColor) as DetectionSeverity[]).map((s) => (
+            <View key={s} style={styles.legendItem}>
+              <View style={[styles.legendDot, { backgroundColor: sevColor[s] }]} />
+              <Text style={styles.legendLabel}>{s}</Text>
+            </View>
+          ))}
+        </View>
+
+        <SectionHeading index="02" title="DETECTIONS" meta={`MOCK (${mockDetections.length})`} />
+        {mockDetections.map((d) => {
+          const selected = sel === d.id;
+          return (
+            <Pressable
+              key={d.id}
+              onPress={() => setSel(selected ? null : d.id)}
+              style={[styles.detRow, selected && styles.detRowSelected]}
+              accessibilityRole="button"
+              accessibilityLabel={`Detection ${d.id}, select to highlight on grid`}>
+              <StatusDot tone={d.severity === 'CRITICAL' ? 'bad' : d.severity === 'HIGH' ? 'warn' : 'idle'} label={d.severity} />
+              <View style={styles.detMeta}>
+                <Text style={styles.detId}>{d.id}</Text>
+                <Text style={styles.detSub}>
+                  {(d.confidence * 100).toFixed(0)}% · {d.latitude.toFixed(4)},{d.longitude.toFixed(4)} · {clock(d.timestamp)}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        })}
+
+        <DataPanel label={`DRONE ${t.droneId} (SIMULATED)`}>
+          <TelemetryRow label="GRID X (LON)" value={t.longitude.toFixed(4)} />
+          <TelemetryRow label="GRID Y (LAT)" value={t.latitude.toFixed(4)} />
+        </DataPanel>
+
+        <Link href="/reports" style={styles.link}>
+          OPEN REPORTS + HISTORY →
+        </Link>
+        <Text style={styles.foot}>{TEST_GRID_NOTE}</Text>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const MARKER = 26;
+
+const styles = StyleSheet.create({
+  grid: {
+    backgroundColor: palette.paperDeep,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderRadius: 2,
+    aspectRatio: 1,
+    marginTop: spacing.s,
+    overflow: 'hidden',
+  },
+  gridV: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: palette.line },
+  gridH: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: palette.line },
+  simChip: { position: 'absolute', top: 8, left: 8, backgroundColor: palette.ink, paddingHorizontal: 6, paddingVertical: 3 },
+  simChipText: { ...type.micro, fontSize: 10, color: palette.pink },
+  drone: {
+    position: 'absolute',
+    width: 22,
+    height: 22,
+    marginLeft: -11,
+    marginTop: -11,
+    backgroundColor: palette.ink,
+    borderWidth: 2,
+    borderColor: palette.ember,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  droneText: { fontFamily: 'SpaceMono', fontSize: 11, fontWeight: '700', color: palette.paper },
+  marker: {
+    position: 'absolute',
+    width: MARKER,
+    height: MARKER,
+    marginLeft: -MARKER / 2,
+    marginTop: -MARKER / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dot: { width: 16, height: 16, borderRadius: 8 },
+  dotSelected: { borderWidth: 2, borderColor: palette.ink, width: 20, height: 20, borderRadius: 10 },
+  gridFoot: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingVertical: 5, paddingHorizontal: 8, backgroundColor: 'rgba(0,0,0,0.55)' },
+  gridFootText: { ...type.micro, fontSize: 10, color: palette.wellInk },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.m, marginTop: spacing.m },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendDrone: { width: 14, height: 14, backgroundColor: palette.ink, borderWidth: 1.5, borderColor: palette.ember, alignItems: 'center', justifyContent: 'center' },
+  legendDroneText: { fontFamily: 'SpaceMono', fontSize: 8, fontWeight: '700', color: palette.paper },
+  legendDot: { width: 10, height: 10, borderRadius: 5 },
+  legendLabel: { ...type.micro, fontSize: 10, color: palette.charcoal },
+  detRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.m,
+    backgroundColor: palette.card,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderRadius: 4,
+    paddingVertical: spacing.m,
+    paddingHorizontal: spacing.m,
+    marginTop: spacing.s,
+  },
+  detRowSelected: { borderColor: palette.ember, borderWidth: 1.5 },
+  detMeta: { flex: 1, gap: 2 },
+  detId: { ...type.section, color: palette.ink, fontSize: 14 },
+  detSub: { ...type.micro, color: palette.muted, fontSize: 10 },
+  link: { ...type.micro, color: palette.ember, marginTop: spacing.l },
+  foot: { ...type.micro, color: palette.muted, marginTop: spacing.m },
+});

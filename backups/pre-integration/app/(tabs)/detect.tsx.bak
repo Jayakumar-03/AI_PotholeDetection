@@ -1,0 +1,253 @@
+/**
+ * 2. Live Detection — Stage 2 workspace.
+ * Simulated feed only: hand-built viewfinder placeholder (grid + corner
+ * brackets + mock boxes), no camera, no model, no network. Labels say so.
+ */
+import { useEffect, useState } from 'react';
+import { Link } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View, type DimensionValue } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { DataPanel } from '@/src/components/DataPanel';
+import { DemoBanner } from '@/src/components/DemoBanner';
+import { HeliosHeader } from '@/src/components/HeliosHeader';
+import { SectionHeading } from '@/src/components/SectionHeading';
+import { StatusDot, type StatusTone } from '@/src/components/StatusDot';
+import { TelemetryRow } from '@/src/components/TelemetryRow';
+import { detectionService } from '@/src/services/DetectionService';
+import { palette, shared, spacing, type } from '@/src/theme';
+import type { DetectionSeverity, PotholeDetection } from '@/src/types';
+
+function sevTone(s: DetectionSeverity): StatusTone {
+  switch (s) {
+    case 'CRITICAL':
+      return 'bad';
+    case 'HIGH':
+      return 'warn';
+    default:
+      return 'idle';
+  }
+}
+
+function clock(iso: string): string {
+  return `${iso.slice(11, 19)} UTC`;
+}
+
+/** Viewfinder corner bracket. */
+function Corner({ style }: { style: object }) {
+  return <View style={[styles.corner, style]} />;
+}
+
+/** Mock overlay box, positioned in percentages so narrow screens stay correct. */
+function MockBox({
+  top,
+  left,
+  width,
+  height,
+  tag,
+}: {
+  top: DimensionValue;
+  left: DimensionValue;
+  width: DimensionValue;
+  height: DimensionValue;
+  tag: string;
+}) {
+  return (
+    <View style={[styles.box, { top, left, width, height }]}>
+      <Text style={styles.boxTag}>{tag}</Text>
+    </View>
+  );
+}
+
+export default function DetectScreen() {
+  const [items, setItems] = useState<PotholeDetection[] | null>(null);
+
+  useEffect(() => {
+    detectionService.listDetections().then(setItems);
+  }, []);
+
+  const top = items && items.length > 0 ? [...items].sort((a, b) => b.confidence - a.confidence)[0] : null;
+  const ordered = items ? [...items].sort((a, b) => (a.timestamp < b.timestamp ? 1 : -1)) : [];
+
+  return (
+    <SafeAreaView style={shared.screen}>
+      <ScrollView contentContainerStyle={shared.screenPad}>
+        <HeliosHeader title="LIVE DETECTION" index="HL-02" meta="CV CHANNEL // SIMULATED FEED" />
+        <DemoBanner />
+
+        <SectionHeading index="01" title="VIDEO FEED" meta="SIMULATED" />
+        <View style={styles.well} accessibilityLabel="Simulated detection preview, no camera connected">
+          {/* crosshair */}
+          <View style={styles.crossH} />
+          <View style={styles.crossV} />
+          {/* viewfinder corners */}
+          <Corner style={styles.cTL} />
+          <Corner style={styles.cTR} />
+          <Corner style={styles.cBL} />
+          <Corner style={styles.cBR} />
+          {/* mock inference overlays */}
+          <MockBox top="20%" left="12%" width="38%" height="32%" tag="PH-01 · 91%" />
+          <MockBox top="52%" left="56%" width="28%" height="24%" tag="PH-02 · 76%" />
+          {/* idle notice */}
+          <View style={styles.idleWrap}>
+            <Text style={styles.idleMain}>NO CAMERA — SIMULATED FRAME</Text>
+          </View>
+          {/* bottom meta strip */}
+          <View style={styles.strip}>
+            <Text style={styles.stripSim}>SIMULATED FEED</Text>
+            <Text style={styles.stripMeta}>DEMO DATA · 16:10 FRAME</Text>
+          </View>
+        </View>
+
+        <SectionHeading index="02" title="ANALYSIS" meta="MOCK" />
+        <DataPanel label="CURRENT FRAME (SIMULATED)">
+          {top ? (
+            <>
+              <StatusDot tone={sevTone(top.severity)} label={`${top.severity} — ${top.id}`} />
+              <View style={styles.gap} />
+              <TelemetryRow label="CONFIDENCE" value={`${(top.confidence * 100).toFixed(0)} %`} />
+              <View style={styles.barTrack}>
+                <View style={[styles.barFill, { width: `${Math.round(top.confidence * 100)}%` }]} />
+              </View>
+              <TelemetryRow label="MODEL" value="MOCK v0 — NO INFERENCE" />
+              <TelemetryRow label="SOURCE" value="SIMULATED FEED" />
+            </>
+          ) : (
+            <StatusDot tone="idle" label={items === null ? 'ACQUIRING…' : 'NO DETECTIONS LOGGED'} />
+          )}
+        </DataPanel>
+
+        <SectionHeading index="03" title="RECENT DETECTIONS" meta="DEMO DATA" />
+        {items === null ? (
+          <DataPanel label="DETECTIONS">
+            <StatusDot tone="idle" label="ACQUIRING…" />
+          </DataPanel>
+        ) : ordered.length > 0 ? (
+          ordered.map((d) => (
+            <View key={d.id} style={styles.detRow}>
+              <StatusDot tone={sevTone(d.severity)} label={d.severity} />
+              <View style={styles.detMeta}>
+                <Text style={styles.detId}>{d.id}</Text>
+                <Text style={styles.detSub}>
+                  {clock(d.timestamp)} · {(d.confidence * 100).toFixed(0)}% · {d.missionId}
+                </Text>
+              </View>
+            </View>
+          ))
+        ) : (
+          <DataPanel label="DETECTIONS">
+            <StatusDot tone="idle" label="NO DETECTIONS LOGGED" />
+          </DataPanel>
+        )}
+
+        <Link href="/" asChild>
+          <Pressable style={styles.back} accessibilityRole="button" accessibilityLabel="Back to mission control">
+            <Text style={styles.backArrow}>←</Text>
+            <Text style={styles.backLabel}>MISSION CONTROL</Text>
+          </Pressable>
+        </Link>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  gap: { height: spacing.s },
+  well: {
+    backgroundColor: palette.well,
+    borderRadius: 2,
+    borderWidth: 1,
+    borderColor: palette.ink,
+    aspectRatio: 16 / 10,
+    marginTop: spacing.s,
+    overflow: 'hidden',
+  },
+  crossH: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: '50%',
+    height: 1,
+    backgroundColor: palette.wellInk,
+    opacity: 0.18,
+  },
+  crossV: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: '50%',
+    width: 1,
+    backgroundColor: palette.wellInk,
+    opacity: 0.18,
+  },
+  corner: { position: 'absolute', width: 22, height: 22, borderColor: palette.sun },
+  cTL: { top: 10, left: 10, borderTopWidth: 2, borderLeftWidth: 2 },
+  cTR: { top: 10, right: 10, borderTopWidth: 2, borderRightWidth: 2 },
+  cBL: { bottom: 34, left: 10, borderBottomWidth: 2, borderLeftWidth: 2 },
+  cBR: { bottom: 34, right: 10, borderBottomWidth: 2, borderRightWidth: 2 },
+  box: { position: 'absolute', borderWidth: 1.5, borderColor: palette.ember },
+  boxTag: {
+    position: 'absolute',
+    top: -20,
+    left: -1,
+    ...type.micro,
+    fontSize: 10,
+    color: palette.wellInk,
+    backgroundColor: palette.ember,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  idleWrap: { position: 'absolute', top: 12, left: 0, right: 0, alignItems: 'center' },
+  idleMain: { ...type.micro, fontSize: 10, color: palette.muted },
+  strip: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+  },
+  stripSim: { ...type.micro, fontSize: 10, color: palette.pink },
+  stripMeta: { ...type.micro, fontSize: 10, color: palette.wellInk },
+  barTrack: {
+    height: 8,
+    backgroundColor: palette.paperDeep,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderRadius: 2,
+    marginVertical: spacing.s,
+    overflow: 'hidden',
+  },
+  barFill: { height: '100%', backgroundColor: palette.ember },
+  detRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.m,
+    backgroundColor: palette.card,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderRadius: 4,
+    paddingVertical: spacing.m,
+    paddingHorizontal: spacing.m,
+    marginTop: spacing.s,
+  },
+  detMeta: { flex: 1, gap: 2 },
+  detId: { ...type.section, color: palette.ink, fontSize: 14 },
+  detSub: { ...type.micro, color: palette.muted, fontSize: 10 },
+  back: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.s,
+    borderWidth: 1.5,
+    borderColor: palette.ink,
+    borderRadius: 4,
+    minHeight: 52,
+    marginTop: spacing.l,
+  },
+  backArrow: { ...type.monoValue, color: palette.ink },
+  backLabel: { ...type.section, color: palette.ink },
+});
